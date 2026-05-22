@@ -1,0 +1,620 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+<title>Chess Game</title>
+
+<style>
+
+*{
+    margin:0;
+    padding:0;
+    box-sizing:border-box;
+}
+
+body{
+    min-height:100vh;
+    background:#333;
+
+    display:flex;
+    flex-direction:column;
+
+    justify-content:center;
+    align-items:center;
+
+    padding:10px;
+
+    overflow:hidden;
+}
+
+h1{
+    color:white;
+
+    margin-bottom:15px;
+
+    font-size:clamp(20px,4vw,35px);
+
+    text-align:center;
+}
+
+.container{
+
+    width:95vw;
+    height:95vw;
+
+    max-width:650px;
+    max-height:650px;
+
+    display:grid;
+
+    grid-template-columns:repeat(8,1fr);
+    grid-template-rows:repeat(8,1fr);
+
+    border:4px solid black;
+
+    touch-action:manipulation;
+}
+
+.box{
+
+    display:flex;
+
+    justify-content:center;
+    align-items:center;
+
+    font-size:clamp(18px,5vw,42px);
+
+    cursor:pointer;
+
+    user-select:none;
+
+    -webkit-tap-highlight-color:transparent;
+}
+
+.white{
+    background:#f0d9b5;
+}
+
+.black{
+    background:#b58863;
+}
+
+.selected{
+    outline:3px solid yellow;
+}
+
+.highlight{
+    background:green !important;
+}
+
+@media(max-width:500px){
+
+    .container{
+
+        width:98vw;
+        height:98vw;
+
+    }
+
+    .box{
+
+        font-size:28px;
+
+    }
+
+}
+
+</style>
+</head>
+
+<body>
+
+<h1 id="turnText">white turn</h1>
+
+<div class="container" id="board"></div>
+
+<audio id="moveSound">
+<source src="move.mp3" type="audio/mpeg">
+</audio>
+
+<script>
+
+const board = document.getElementById("board");
+
+const turnText = document.getElementById("turnText");
+
+const moveSound = document.getElementById("moveSound");
+
+const pieces = [
+
+['♜','♞','♝','♛','♚','♝','♞','♜'],
+['♟','♟','♟','♟','♟','♟','♟','♟'],
+['','','','','','','',''],
+['','','','','','','',''],
+['','','','','','','',''],
+['','','','','','','',''],
+['♙','♙','♙','♙','♙','♙','♙','♙'],
+['♖','♘','♗','♕','♔','♗','♘','♖']
+
+];
+
+let selected = null;
+
+let turn = "white";
+
+function isWhite(piece){
+
+    return ['♙','♖','♘','♗','♕','♔'].includes(piece);
+
+}
+
+function isBlack(piece){
+
+    return ['♟','♜','♞','♝','♛','♚'].includes(piece);
+
+}
+
+function createBoard(){
+
+    board.innerHTML = "";
+
+    for(let row=0; row<8; row++){
+
+        for(let col=0; col<8; col++){
+
+            const box = document.createElement("div");
+
+            box.classList.add("box");
+
+            if((row + col) % 2 === 0){
+
+                box.classList.add("white");
+
+            }
+            else{
+
+                box.classList.add("black");
+
+            }
+
+            box.dataset.row = row;
+
+            box.dataset.col = col;
+
+            box.textContent = pieces[row][col];
+
+            box.addEventListener("click",()=>{
+
+                movePiece(box);
+
+            });
+
+            board.appendChild(box);
+
+        }
+
+    }
+
+}
+
+function clearHighlight(){
+
+    document.querySelectorAll(".box").forEach(box=>{
+
+        box.classList.remove("highlight");
+
+    });
+
+}
+
+function highlightMoves(row,col){
+
+    document.querySelectorAll(".box").forEach(box=>{
+
+        let r = Number(box.dataset.row);
+
+        let c = Number(box.dataset.col);
+
+        let piece = pieces[row][col];
+
+        if(validMove(piece,row,col,r,c)){
+
+            box.classList.add("highlight");
+
+        }
+
+    });
+
+}
+
+function validMove(piece,fromRow,fromCol,toRow,toCol){
+
+    fromRow = Number(fromRow);
+    fromCol = Number(fromCol);
+
+    toRow = Number(toRow);
+    toCol = Number(toCol);
+
+    let target = pieces[toRow][toCol];
+
+    // SAME COLOR BLOCK
+
+    if(
+        (isWhite(piece) && isWhite(target)) ||
+        (isBlack(piece) && isBlack(target))
+    ){
+        return false;
+    }
+
+    // WHITE PAWN
+
+    if(piece === "♙"){
+
+        if(
+            toCol === fromCol &&
+            target === "" &&
+            toRow === fromRow - 1
+        ){
+            return true;
+        }
+
+        if(
+            fromRow === 6 &&
+            toCol === fromCol &&
+            target === "" &&
+            toRow === 4
+        ){
+            return true;
+        }
+
+        if(
+            toRow === fromRow - 1 &&
+            Math.abs(toCol - fromCol) === 1 &&
+            isBlack(target)
+        ){
+            return true;
+        }
+
+    }
+
+    // BLACK PAWN
+
+    if(piece === "♟"){
+
+        if(
+            toCol === fromCol &&
+            target === "" &&
+            toRow === fromRow + 1
+        ){
+            return true;
+        }
+
+        if(
+            fromRow === 1 &&
+            toCol === fromCol &&
+            target === "" &&
+            toRow === 3
+        ){
+            return true;
+        }
+
+        if(
+            toRow === fromRow + 1 &&
+            Math.abs(toCol - fromCol) === 1 &&
+            isWhite(target)
+        ){
+            return true;
+        }
+
+    }
+
+    // HORSE
+
+    if(piece === "♘" || piece === "♞"){
+
+        let rowDiff = Math.abs(toRow - fromRow);
+
+        let colDiff = Math.abs(toCol - fromCol);
+
+        if(
+            (rowDiff === 2 && colDiff === 1) ||
+            (rowDiff === 1 && colDiff === 2)
+        ){
+            return true;
+        }
+
+    }
+
+    // KING
+
+    if(piece === "♔" || piece === "♚"){
+
+        let rowDiff = Math.abs(toRow - fromRow);
+
+        let colDiff = Math.abs(toCol - fromCol);
+
+        if(rowDiff <= 1 && colDiff <= 1){
+
+            return true;
+
+        }
+
+    }
+
+    // BISHOP
+
+    if(piece === "♗" || piece === "♝"){
+
+        if(
+            Math.abs(toRow - fromRow) ===
+            Math.abs(toCol - fromCol)
+        ){
+
+            let rowStep = toRow > fromRow ? 1 : -1;
+
+            let colStep = toCol > fromCol ? 1 : -1;
+
+            let r = fromRow + rowStep;
+
+            let c = fromCol + colStep;
+
+            while(r !== toRow && c !== toCol){
+
+                if(pieces[r][c] !== ""){
+
+                    return false;
+
+                }
+
+                r += rowStep;
+
+                c += colStep;
+
+            }
+
+            return true;
+
+        }
+
+    }
+
+    // ROOK
+
+    if(piece === "♖" || piece === "♜"){
+
+        if(toRow === fromRow || toCol === fromCol){
+
+            let rowStep =
+                toRow === fromRow
+                ? 0
+                : (toRow > fromRow ? 1 : -1);
+
+            let colStep =
+                toCol === fromCol
+                ? 0
+                : (toCol > fromCol ? 1 : -1);
+
+            let r = fromRow + rowStep;
+
+            let c = fromCol + colStep;
+
+            while(r !== toRow || c !== toCol){
+
+                if(pieces[r][c] !== ""){
+
+                    return false;
+
+                }
+
+                r += rowStep;
+
+                c += colStep;
+
+            }
+
+            return true;
+
+        }
+
+    }
+
+    // QUEEN
+
+    if(piece === "♕" || piece === "♛"){
+
+        if(
+            toRow === fromRow ||
+            toCol === fromCol ||
+            Math.abs(toRow - fromRow) ===
+            Math.abs(toCol - fromCol)
+        ){
+
+            let rowStep =
+                toRow === fromRow
+                ? 0
+                : (toRow > fromRow ? 1 : -1);
+
+            let colStep =
+                toCol === fromCol
+                ? 0
+                : (toCol > fromCol ? 1 : -1);
+
+            let r = fromRow + rowStep;
+
+            let c = fromCol + colStep;
+
+            while(r !== toRow || c !== toCol){
+
+                if(pieces[r][c] !== ""){
+
+                    return false;
+
+                }
+
+                r += rowStep;
+
+                c += colStep;
+
+            }
+
+            return true;
+
+        }
+
+    }
+
+    return false;
+
+}
+
+function checkKing(enemyColor){
+
+    let king = enemyColor === "white" ? "♔" : "♚";
+
+    let kingRow;
+    let kingCol;
+
+    for(let r=0; r<8; r++){
+
+        for(let c=0; c<8; c++){
+
+            if(pieces[r][c] === king){
+
+                kingRow = r;
+                kingCol = c;
+
+            }
+
+        }
+
+    }
+
+    for(let r=0; r<8; r++){
+
+        for(let c=0; c<8; c++){
+
+            let piece = pieces[r][c];
+
+            if(enemyColor === "white" && isBlack(piece)){
+
+                if(validMove(piece,r,c,kingRow,kingCol)){
+
+                    alert("WHITE KING CHECK");
+
+                    return;
+
+                }
+
+            }
+
+            if(enemyColor === "black" && isWhite(piece)){
+
+                if(validMove(piece,r,c,kingRow,kingCol)){
+
+                    alert("BLACK KING CHECK");
+
+                    return;
+
+                }
+
+            }
+
+        }
+
+    }
+
+}
+
+function movePiece(box){
+
+    if(selected){
+
+        let fromRow = selected.dataset.row;
+        let fromCol = selected.dataset.col;
+
+        let toRow = box.dataset.row;
+        let toCol = box.dataset.col;
+
+        let piece = pieces[fromRow][fromCol];
+
+        if(validMove(piece,fromRow,fromCol,toRow,toCol)){
+
+            pieces[toRow][toCol] = piece;
+
+            pieces[fromRow][fromCol] = "";
+
+            moveSound.play();
+
+            if(turn === "white"){
+
+                turn = "black";
+
+            }
+            else{
+
+                turn = "white";
+
+            }
+
+            turnText.innerText = turn + " turn";
+
+            checkKing(turn);
+
+        }
+
+        selected.classList.remove("selected");
+
+        selected = null;
+
+        clearHighlight();
+
+        createBoard();
+
+    }
+
+    else{
+
+        let piece = box.textContent;
+
+        if(piece !== ""){
+
+            if(turn === "white" && isWhite(piece)){
+
+                selected = box;
+
+                box.classList.add("selected");
+
+                highlightMoves(
+                    box.dataset.row,
+                    box.dataset.col
+                );
+
+            }
+
+            if(turn === "black" && isBlack(piece)){
+
+                selected = box;
+
+                box.classList.add("selected");
+
+                highlightMoves(
+                    box.dataset.row,
+                    box.dataset.col
+                );
+
+            }
+
+        }
+
+    }
+
+}
+
+createBoard();
+
+</script>
+
+</body>
+</html>
